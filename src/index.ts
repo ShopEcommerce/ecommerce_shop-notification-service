@@ -12,6 +12,10 @@ const start = async () => {
     throw new Error("RABBITMQ_URL must be defined");
   }
 
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL must be defined");
+  }
+
   try {
     await rabbitmqWrapper.connect(process.env.RABBITMQ_URL);
 

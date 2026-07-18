@@ -9,7 +9,7 @@ WORKDIR /app/notification-service
 RUN npm ci
 
 COPY notification-service/ ./
-RUN npm run build
+RUN npm run prisma:generate && npm run build
 
 FROM node:22-alpine AS runner
 
@@ -19,4 +19,4 @@ ENV NODE_ENV=production
 COPY --from=builder /app/notification-service /app/notification-service
 
 EXPOSE 3009
-CMD ["node", "dist/index.js"]
+CMD ["sh", "-c", "npx prisma db push && node dist/index.js"]

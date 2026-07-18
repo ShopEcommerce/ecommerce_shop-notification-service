@@ -4,7 +4,7 @@ const logger = pino();
 
 async function main() {
   logger.info(
-    "Notification Service has no persistent storage to seed. Nothing to do.",
+    "Notification Service uses persistence only for inbox/idempotency. No seed data required.",
   );
 }
 
