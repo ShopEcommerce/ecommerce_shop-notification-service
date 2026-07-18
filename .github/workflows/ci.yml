@@ -1,0 +1,58 @@
+name: Notification Service CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout notification-service
+        uses: actions/checkout@v4
+        with:
+          path: notification-service
+
+      - name: Checkout shared repo
+        uses: actions/checkout@v4
+        with:
+          repository: ShopEcommerce/ecommerce_shop-shared
+          path: shared
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+          cache-dependency-path: 'notification-service/package-lock.json'
+
+      - name: Build Shared Library
+        run: |
+          cd shared
+          npm install
+          npm run build
+          npm pack
+
+      - name: Install Dependencies
+        run: |
+          cd notification-service
+          npm install ../shared/teleshop-common-1.0.4.tgz
+          npm install
+
+      - name: Run Build
+        run: |
+          cd notification-service
+          npm run build
+
+      - name: Run Linter
+        run: |
+          cd notification-service
+          npm run lint
+
+      - name: Run Tests
+        run: |
+          cd notification-service
+          npm run test:ci
