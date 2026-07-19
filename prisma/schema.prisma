@@ -1,0 +1,40 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+model ProcessedEvent {
+  eventId     String   @id
+  subject     String
+  processedAt DateTime @default(now())
+
+  @@map("processed_events")
+}
+
+model EmailDelivery {
+  id          String              @id @default(uuid())
+  eventId     String              @unique
+  subject     String
+  recipient   String
+  template    String
+  payload     Json
+  status      EmailDeliveryStatus @default(PENDING)
+  attempts    Int                 @default(0)
+  lastError   String?
+  processedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@map("email_deliveries")
+}
