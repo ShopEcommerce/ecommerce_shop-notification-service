@@ -2,8 +2,11 @@ import "dotenv/config";
 import { app } from "./app";
 import { rabbitmqWrapper } from "@teleshop/common";
 import pino from "pino";
+import { closePrisma } from "./db/prisma";
 import { UserRegisteredListener } from "./events/listeners/user-registered-listener";
 import { PasswordResetListener } from "./events/listeners/password-reset-listener";
+import { verifyMailerConnection } from "./config/mailer";
+import { startEmailDeliveryWorker } from "./workers/email-delivery.worker";
 
 const logger = pino();
 
@@ -18,15 +21,23 @@ const start = async () => {
 
   try {
     await rabbitmqWrapper.connect(process.env.RABBITMQ_URL);
+    await verifyMailerConnection();
 
     // Graceful Shutdown
-    process.on("SIGINT", () => rabbitmqWrapper.close());
-    process.on("SIGTERM", () => rabbitmqWrapper.close());
+    process.on("SIGINT", async () => {
+      rabbitmqWrapper.close();
+      await closePrisma();
+    });
+    process.on("SIGTERM", async () => {
+      rabbitmqWrapper.close();
+      await closePrisma();
+    });
 
     await Promise.all([
       new UserRegisteredListener(rabbitmqWrapper.channel).listen(),
       new PasswordResetListener(rabbitmqWrapper.channel).listen(),
     ]);
+    startEmailDeliveryWorker();
 
     const port = process.env.PORT;
 

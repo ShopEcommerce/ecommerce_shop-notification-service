@@ -1,7 +1,7 @@
 import { ConsumeMessage } from "amqplib";
 import { BaseListener, Subjects, UserRegisteredEvent } from "@teleshop/common";
 import { InboxRepository } from "../../modules/inbox/inbox.repository";
-import { EmailService } from "../../services/email.service";
+import { EmailDeliveryService } from "../../services/email-delivery.service";
 import pino from "pino";
 
 const logger = pino({ name: "UserRegisteredListener" });
@@ -38,10 +38,29 @@ export class UserRegisteredListener extends BaseListener<UserRegisteredEvent> {
       return;
     }
 
-    await EmailService.sendVerificationEmail(
-      data.email,
-      data.verificationToken,
+    const delivery = await EmailDeliveryService.queueDelivery({
+      eventId,
+      subject: this.subject,
+      recipient: data.email,
+      template: "verification",
+      payload: {
+        verificationToken: data.verificationToken,
+      },
+    });
+
+    const delivered = await EmailDeliveryService.processDelivery(delivery.id);
+
+    if (!delivered) {
+      logger.warn(
+        { correlationId, eventId, recipient: data.email },
+        "Verification email queued for retry after send failure",
+      );
+      return;
+    }
+
+    logger.info(
+      { correlationId, eventId, recipient: data.email },
+      "Verification email delivered successfully",
     );
-    await InboxRepository.markAsProcessed(eventId, this.subject);
   }
 }

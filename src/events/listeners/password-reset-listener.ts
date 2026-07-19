@@ -5,7 +5,7 @@ import {
   UserPasswordResetRequestedEvent,
 } from "@teleshop/common";
 import { InboxRepository } from "../../modules/inbox/inbox.repository";
-import { EmailService } from "../../services/email.service";
+import { EmailDeliveryService } from "../../services/email-delivery.service";
 import pino from "pino";
 
 const logger = pino({ name: "PasswordResetListener" });
@@ -43,7 +43,29 @@ export class PasswordResetListener extends BaseListener<UserPasswordResetRequest
       return;
     }
 
-    await EmailService.sendPasswordResetEmail(data.email, data.resetToken);
-    await InboxRepository.markAsProcessed(eventId, this.subject);
+    const delivery = await EmailDeliveryService.queueDelivery({
+      eventId,
+      subject: this.subject,
+      recipient: data.email,
+      template: "password-reset",
+      payload: {
+        resetToken: data.resetToken,
+      },
+    });
+
+    const delivered = await EmailDeliveryService.processDelivery(delivery.id);
+
+    if (!delivered) {
+      logger.warn(
+        { correlationId, eventId, recipient: data.email },
+        "Password reset email queued for retry after send failure",
+      );
+      return;
+    }
+
+    logger.info(
+      { correlationId, eventId, recipient: data.email },
+      "Password reset email delivered successfully",
+    );
   }
 }
